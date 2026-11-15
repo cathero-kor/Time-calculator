@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>길드 균격 잔여 시간 계산기</title>
+<style>
+* { box-sizing: border-box; }
+body { background: #f1f5f9; color: #172034; font: 16px system-ui, sans-serif; }
+main { max-width: 520px; margin: 28px auto; padding: 0 12px; }
+h1 { font-size: clamp(22px, 5vw, 30px); }
+.result { background: #174a78; color: white; padding: 16px; border-radius: 12px; margin-bottom: 12px; }
+.result strong { margin: 0 8px; font-size: 22px; }
+form { background: white; border-radius: 12px; padding: 8px 12px; }
+.row { display: grid; grid-template-columns: 1fr repeat(2, minmax(65px, 100px)); align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
+label { display: flex; align-items: center; gap: 4px; }
+input { width: 100%; min-width: 0; padding: 6px; font: inherit; border: 1px solid #94a3b8; border-radius: 6px; }
+input:invalid { border-color: #b91c1c; }
+button { margin: 10px 0 4px; padding: 7px 12px; cursor: pointer; }
+</style>
+<main>
+<h1>길드 균격 잔여 시간 계산기</h1>
+<div class="result" aria-live="polite">평균 잔여 시간 <strong id="average">—</strong> <small id="count"></small></div>
+<form id="times"><div id="rows"></div><button type="reset">전체 지우기</button></form>
+</main>
+<script>
+const names = ['일진꼬미','시러','선킹','LUV','꽃께','다람쥐뿔남','달쿠','exnov','노노카','산울','흐르는별','bricks04','치지직','시티즌2'];
+const form = document.querySelector('#times');
+const storageKey = 'guild-timer-times-v1';
+const rows = names.map(name => {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<span>'+name+'</span><label><input type="number" min="0" step="1" inputmode="numeric" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" aria-label="'+name+' 초">초</label>';
+  document.querySelector('#rows').append(row);
+  return [...row.querySelectorAll('input')];
+});
+
+function update() {
+  let total = 0, count = 0, invalid = false;
+  for (const [min, sec] of rows) {
+    if (!min.validity.valid || !sec.validity.valid) {
+      invalid = true;
+      continue;
+    }
+    if (min.value === '' && sec.value === '') continue;
+    total += Number(min.value) * 60 + Number(sec.value);
+    count++;
+  }
+  const seconds = Math.round(total / count);
+  document.querySelector('#average').textContent = invalid ? '입력값을 확인해 주세요' : count ? Math.floor(seconds / 60) + '분 ' + seconds % 60 + '초' : '—';
+  document.querySelector('#count').textContent = count + ' / ' + names.length + '명';
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  rows.forEach(([min, sec], index) => {
+    const values = saved?.[names[index]];
+    if (!Array.isArray(values)) return;
+    min.value = typeof values[0] === 'string' ? values[0] : '';
+    sec.value = typeof values[1] === 'string' ? values[1] : '';
+  });
+} catch {
+  // Storage may be unavailable in some browser modes.
+}
+
+form.addEventListener('input', () => {
+  update();
+  const times = Object.fromEntries(rows.map(([min, sec], index) => [names[index], [min.value, sec.value]]));
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(times));
+  } catch {
+    // The current values can still be used to calculate the average.
+  }
+});
+form.addEventListener('reset', () => {
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    // Clearing the form still works without browser storage.
+  }
+  setTimeout(update, 0);
+});
+form.addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</html>
