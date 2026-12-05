@@ -2,84 +2,264 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>길드 균격 잔여 시간 계산기</title>
+<title>종탄길드 균격 잔여 시간 계산기</title>
 <style>
 * { box-sizing: border-box; }
 body { background: #f1f5f9; color: #172034; font: 16px system-ui, sans-serif; }
 main { max-width: 520px; margin: 28px auto; padding: 0 12px; }
-h1 { font-size: clamp(22px, 5vw, 30px); }
-.result { background: #174a78; color: white; padding: 16px; border-radius: 12px; margin-bottom: 12px; }
-.result strong { margin: 0 8px; font-size: 22px; }
+header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 16px; }
+h1 { font-size: clamp(19px, 4.5vw, 25px); margin: 0; }
+.byline { font-size: 13px; color: #64748b; white-space: nowrap; }
 form { background: white; border-radius: 12px; padding: 8px 12px; }
-.row { display: grid; grid-template-columns: 1fr repeat(2, minmax(65px, 100px)); align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
-label { display: flex; align-items: center; gap: 4px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, max-content); align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
+label { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.name { overflow-wrap: anywhere; }
+.sword-label { flex: 0 0 auto; font-size: 14px; }
+@media (max-width: 400px) { main { padding: 0 4px; } form { padding: 8px; } .row { gap: 5px; } .sword-label { font-size: 12px; } .name { font-size: 14px; } input { padding: 5px 3px; } }
 input { width: 100%; min-width: 0; padding: 6px; font: inherit; border: 1px solid #94a3b8; border-radius: 6px; }
+#times .row input[type="number"] { width: 62px; flex: 0 0 62px; padding: 6px 4px; }
+@media (max-width: 400px) { #times .row input[type="number"] { width: 54px; flex-basis: 54px; padding: 5px 3px; font-size: 14px; } }
 input:invalid { border-color: #b91c1c; }
 button { margin: 10px 0 4px; padding: 7px 12px; cursor: pointer; }
+dialog { width: min(360px, calc(100% - 32px)); border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; color: #172034; box-shadow: 0 12px 40px #17203433; }
+dialog::backdrop { background: #17203470; }
+dialog form { padding: 0; }
+dialog h2 { margin: 0 0 10px; font-size: 19px; }
+dialog p { font-size: 14px; line-height: 1.5; margin: 8px 0; }
+dialog label { display: block; margin-top: 12px; }
+dialog label input { margin-top: 5px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-buttons button { font: inherit; border: 1px solid #94a3b8; border-radius: 6px; background: #fff; }
+.dialog-buttons button[type="submit"] { color: white; background: #174a78; border-color: #174a78; }
+#passwordMessage { color: #b91c1c; min-height: 1.5em; }
+button:disabled { cursor: default; opacity: .55; }
+.actions { display: flex; align-items: center; justify-content: space-between; }
+#saveButton { color: white; background: #174a78; border: 1px solid #174a78; border-radius: 6px; font-weight: 600; min-width: 76px; }
+#saveOverlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #17203466; }
+#saveOverlay[hidden], #toast[hidden] { display: none; }
+.spinner { width: 78px; height: 78px; border: 8px solid #ffffff60; border-top-color: #fff; border-radius: 50%; animation: spin .85s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#toast { position: fixed; z-index: 110; top: 18px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content; background: #174a78; color: #fff; border-radius: 9px; padding: 12px 18px; box-shadow: 0 4px 18px #17203430; font-size: 15px; text-align: center; pointer-events: none; }
+#toast.error { background: #a42626; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 </style>
 <main>
-<h1>길드 균격 잔여 시간 계산기</h1>
-<div class="result" aria-live="polite">평균 잔여 시간 <strong id="average">—</strong> <small id="count"></small></div>
-<form id="times"><div id="rows"></div><button type="reset">전체 지우기</button></form>
+<header><h1>종탄길드 균격 잔여 시간 계산기</h1><span class="byline">by 시티즌2</span></header>
+<form id="times"><div id="rows"></div><div class="actions"><button type="button" id="resetButton">초기화</button><button type="button" id="saveButton">저장</button></div></form>
 </main>
+<div id="saveOverlay" role="status" aria-label="저장 중" hidden><div class="spinner" aria-hidden="true"></div></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="passwordDialog" aria-labelledby="passwordTitle">
+  <form id="passwordForm" novalidate>
+    <h2 id="passwordTitle">초기화 비밀번호</h2>
+    <p id="passwordHelp">초기화하려면 비밀번호를 입력해 주세요.</p>
+    <label for="passwordInput" id="passwordLabel">비밀번호</label>
+    <input id="passwordInput" type="password" autocomplete="off" maxlength="128" aria-describedby="passwordMessage" required>
+    <p id="passwordMessage" role="alert"></p>
+    <div class="dialog-buttons"><button type="button" id="cancelPassword">취소</button><button type="submit" id="confirmPassword">확인</button></div>
+  </form>
+</dialog>
 <script>
-const names = ['일진꼬미','시러','선킹','LUV','꽃께','다람쥐뿔남','달쿠','exnov','노노카','산울','흐르는별','bricks04','치지직','시티즌2'];
+const names = ['일진꼬미','시러','선킹','다람쥐뿔남','으시','꽃께','노노카','산울','흐르는별','브릭이','치지직','시티즌2','이삭','ssragi'];
 const form = document.querySelector('#times');
-const storageKey = 'guild-timer-times-v1';
 const rows = names.map(name => {
   const row = document.createElement('div');
   row.className = 'row';
-  row.innerHTML = '<span>'+name+'</span><label><input type="number" min="0" step="1" inputmode="numeric" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" aria-label="'+name+' 초">초</label>';
+  row.innerHTML = '<span class="name">'+name+'</span><label><span class="sword-label">칼(횟수)</span><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 칼 개수"></label><label><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" value="" aria-label="'+name+' 초">초</label>';
   document.querySelector('#rows').append(row);
   return [...row.querySelectorAll('input')];
 });
 
-function update() {
-  let total = 0, count = 0, invalid = false;
-  for (const [min, sec] of rows) {
-    if (!min.validity.valid || !sec.validity.valid) {
-      invalid = true;
-      continue;
+// v10: GitHub Pages에서 실행합니다. 웹 앱 주소 적용 완료.
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzNaaEhv0YwPG0gvLc6TKVkNNBVYF-4SmgWLpQ_Xd0THlO2PWWr-4p4RKfHUZ_96iUeJw/exec';
+const dialog = document.querySelector('#passwordDialog');
+const passwordForm = document.querySelector('#passwordForm');
+const passwordInput = document.querySelector('#passwordInput');
+const passwordMessage = document.querySelector('#passwordMessage');
+const saveButton = document.querySelector('#saveButton');
+const saveOverlay = document.querySelector('#saveOverlay');
+const toast = document.querySelector('#toast');
+const resetButton = document.querySelector('#resetButton');
+const confirmPassword = document.querySelector('#confirmPassword');
+const cancelPassword = document.querySelector('#cancelPassword');
+const pending = new Map();
+const baseline = new Map();
+let loaded = false, busy = false, saving = false, toastTimer = null;
+let reading = false, readEpoch = 0, retries = 0, retryTimer = null;
+let passwordMode = 'verify', managementCode = '', passwordBusy = false;
+const online = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(WEB_APP_URL.trim());
+
+async function rpc(method, ...args) {
+  if (!online) throw new Error('index.html의 WEB_APP_URL에 배포된 /exec 주소를 입력해 주세요.');
+  const url = WEB_APP_URL.trim();
+  // text/plain POST는 CORS preflight를 피합니다. 응답을 읽어야 하므로 no-cors는 사용하지 않습니다.
+  // 비밀번호는 URL에 넣지 않고 HTTPS POST 본문으로만 전송합니다.
+  const options = {mode:'cors', credentials:'omit', redirect:'follow'};
+  if (method === 'getGuildTimes') {
+    // 브라우저 캐시가 아니라 최신 시트 데이터를 조회합니다.
+    options.method = 'GET';
+  } else {
+    options.method = 'POST';
+    options.headers = {'Content-Type':'text/plain;charset=UTF-8'};
+    options.body = JSON.stringify({method,args});
+  }
+  const controller=new AbortController();
+  options.signal=controller.signal;
+  const timeout=setTimeout(()=>controller.abort(), method==='getGuildTimes'?20000:35000);
+  try {
+  let response;
+  try {
+    response = await fetch(method === 'getGuildTimes' ? url+'?t='+Date.now() : url, options);
+  } catch (error) {
+    throw new Error('웹 앱 연결 실패. /exec 주소, 모든 사용자 공개 배포 및 인터넷 연결을 확인하세요.');
+  }
+  if (!response.ok) throw new Error('웹 앱 HTTP 오류: '+response.status);
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error('웹 앱 응답이 JSON이 아닙니다. Code.gs를 교체하고 새 버전으로 배포했는지 확인하세요.'); }
+  if (!result || result.ok !== true) throw new Error(result?.message || '서버 처리 실패');
+  return result.data;
+  } finally { clearTimeout(timeout); }
+}
+function errorText(error) { return error && error.message ? error.message : String(error); }
+function notify(message, error=false) {
+  clearTimeout(toastTimer);
+  toast.classList.toggle('error',error);
+  toast.textContent=message;
+  toast.hidden=false;
+  toastTimer=setTimeout(()=>{toast.hidden=true;toast.textContent='';},error?6500:2600);
+}
+function hideToast() {
+  clearTimeout(toastTimer); toast.hidden=true; toast.textContent='';
+}
+function controls() {
+  rows.flat().forEach(input=>{input.disabled=!loaded || saving;});
+  resetButton.disabled=!loaded || busy || passwordBusy;
+  saveButton.disabled=!loaded || busy || passwordBusy || !pending.size;
+}
+function key(i,j) { return i+':'+j; }
+function render(times, force=false) {
+  rows.forEach((inputs,i)=>inputs.forEach((input,j)=>{
+    const k=key(i,j);
+    if (!force && (pending.has(k) || document.activeElement===input)) return;
+    const value=times[names[i]]?.[j];
+    if (typeof value==='string') { input.value=value; baseline.set(k,input.value); }
+  }));
+}
+function validState(times) {
+  return !!times && names.every(name=>Array.isArray(times[name]) && times[name].length===3 && times[name].every((v,j)=>typeof v==='string' && (v==='' || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && (j!==2 || Number(v)<=59)))));
+}
+function hasInvalid() {
+  return rows.flat().some(input=>!input.validity.valid || (input.value!=='' && !Number.isSafeInteger(Number(input.value))));
+}
+async function loadTimes() {
+  if (reading || busy || passwordBusy || dialog.open || pending.size || !online) return;
+  reading=true;
+  const epoch=readEpoch;
+  try {
+    const times=await rpc('getGuildTimes');
+    if(epoch!==readEpoch || busy || passwordBusy || pending.size || dialog.open) return;
+    if(!validState(times)) throw new Error('구글시트의 데이터 형식이 올바르지 않습니다.');
+    render(times,!loaded);
+    loaded=true; retries=0;
+    clearTimeout(retryTimer); retryTimer=null;
+  } catch(error) {
+    if(epoch===readEpoch && !loaded) {
+      // 처음 접속에 실패한 경우만 짧은 간격으로 재시도. 기본값을 저장하지 않습니다.
+      if(retries<2) {
+        retries++;
+        clearTimeout(retryTimer);
+        retryTimer=setTimeout(loadTimes,retries*1200);
+      } else {notify('불러오기 실패: '+errorText(error),true);}
     }
-    if (min.value === '' && sec.value === '') continue;
-    total += Number(min.value) * 60 + Number(sec.value);
-    count++;
-  }
-  const seconds = Math.round(total / count);
-  document.querySelector('#average').textContent = invalid ? '입력값을 확인해 주세요' : count ? Math.floor(seconds / 60) + '분 ' + seconds % 60 + '초' : '—';
-  document.querySelector('#count').textContent = count + ' / ' + names.length + '명';
+  } finally {reading=false; controls();}
 }
-
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  rows.forEach(([min, sec], index) => {
-    const values = saved?.[names[index]];
-    if (!Array.isArray(values)) return;
-    min.value = typeof values[0] === 'string' ? values[0] : '';
-    sec.value = typeof values[1] === 'string' ? values[1] : '';
+async function saveChanges() {
+  if (busy || passwordBusy || !loaded || !pending.size || dialog.open) return;
+  if (hasInvalid()) { notify('입력값을 확인해 주세요. 초는 0~59로 입력하세요.',true); return; }
+  readEpoch++; busy=true; saving=true; hideToast(); saveOverlay.hidden=false; form.setAttribute('aria-busy','true'); controls();
+  const batch=[...pending.entries()];
+  try {
+    const result=await rpc('saveGuildChanges',batch.map(([,change])=>({name:change.name,field:change.field,value:change.value===''?'':String(Number(change.value))})));
+    if (!result || result.ok!==true) throw new Error('서버에서 저장을 확인하지 못했습니다.');
+    // v10 서버는 저장 직후의 전체 최신 기록을 함께 반환합니다. 추가 GET 불필요.
+    if(validState(result.times)) {
+      pending.clear(); render(result.times,true);
+    } else {
+      // 이전 API 응답과도 호환됩니다.
+      batch.forEach(([k,change])=>{
+        const [i,j]=k.split(':').map(Number);
+        const value=change.value===''?'':String(Number(change.value));
+        rows[i][j].value=value; baseline.set(k,value); pending.delete(k);
+      });
+    }
+    notify('저장이 완료 되었습니다');
+  } catch(error) {
+    notify('저장 실패: '+errorText(error)+' (입력값 유지)',true);
+  } finally {
+    saving=false; busy=false; saveOverlay.hidden=true; form.removeAttribute('aria-busy'); controls();
+  }
+}
+rows.forEach((inputs,i)=>inputs.forEach((input,j)=>{
+  input.addEventListener('input',()=>{
+    if (!loaded || saving) return;
+    const k=key(i,j);
+    if (input.value===baseline.get(k) && input.validity.valid) pending.delete(k);
+    else pending.set(k,{name:names[i],field:j,value:input.value});
+    controls();
   });
-} catch {
-  // Storage may be unavailable in some browser modes.
-}
+}));
+saveButton.addEventListener('click',saveChanges);
+window.addEventListener('beforeunload',event=>{if(pending.size){event.preventDefault();event.returnValue='';}});
+setInterval(()=>{if(!document.hidden && !pending.size) loadTimes();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && !pending.size) loadTimes();});
 
-form.addEventListener('input', () => {
-  update();
-  const times = Object.fromEntries(rows.map(([min, sec], index) => [names[index], [min.value, sec.value]]));
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(times));
-  } catch {
-    // The current values can still be used to calculate the average.
-  }
+function showPasswordMode(mode) {
+  passwordMode=mode;
+  const changing=mode==='change';
+  document.querySelector('#passwordTitle').textContent=changing?'비밀번호 변경':'초기화 비밀번호';
+  document.querySelector('#passwordHelp').textContent=changing?'새로운 초기화 비밀번호를 입력해 주세요. 현재 기록은 유지됩니다.':'초기화하려면 비밀번호를 입력해 주세요.';
+  document.querySelector('#passwordLabel').textContent=changing?'새 비밀번호':'비밀번호';
+  confirmPassword.textContent=changing?'설정':'확인';
+  passwordInput.autocomplete=changing?'new-password':'off';
+  passwordInput.value=''; passwordMessage.textContent='';
+  if(!dialog.open) dialog.showModal();
+  passwordInput.focus();
+}
+resetButton.addEventListener('click',()=>{
+  if(!loaded || busy || passwordBusy) return;
+  managementCode=''; showPasswordMode('verify');
 });
-form.addEventListener('reset', () => {
+cancelPassword.addEventListener('click',()=>{if(!passwordBusy) dialog.close();});
+dialog.addEventListener('cancel',event=>{if(passwordBusy) event.preventDefault();});
+dialog.addEventListener('close',()=>{managementCode='';passwordInput.value='';passwordMessage.textContent='';});
+passwordForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(passwordBusy || busy) return;
+  const entered=passwordInput.value;
+  if(!entered.trim()){passwordMessage.textContent='비밀번호를 입력해 주세요.';return;}
+  readEpoch++; passwordBusy=true; confirmPassword.disabled=true; cancelPassword.disabled=true; controls();
   try {
-    localStorage.removeItem(storageKey);
-  } catch {
-    // Clearing the form still works without browser storage.
-  }
-  setTimeout(update, 0);
+    if(passwordMode==='change') {
+      const result=await rpc('changeGuildPassword',managementCode,entered);
+      if(!result.ok){passwordMessage.textContent=result.message;return;}
+      dialog.close(); notify('비밀번호가 설정되었습니다.');
+    } else {
+      const result=await rpc('verifyOrResetGuild',entered);
+      if(!result.ok){passwordMessage.textContent=result.message;passwordInput.select();return;}
+      if(result.mode==='change'){managementCode=entered;showPasswordMode('change');return;}
+      if(result.mode==='reset'){
+        pending.clear(); render(result.times,true); dialog.close();
+        notify('초기화가 완료되었습니다.');
+      }
+    }
+  } catch(error) { passwordMessage.textContent='처리 실패: '+errorText(error); }
+  finally {passwordBusy=false;confirmPassword.disabled=false;cancelPassword.disabled=false;controls();}
 });
-form.addEventListener('submit', event => event.preventDefault());
-update();
+form.addEventListener('reset',event=>event.preventDefault());
+form.addEventListener('submit',event=>event.preventDefault());
+controls();
+if(online) loadTimes();
+else notify('index.html의 WEB_APP_URL에 Apps Script 웹 앱 /exec 주소를 입력해 주세요.',true);
 </script>
 </html>
