@@ -4,50 +4,80 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>종탄길드 균격 잔여 시간 계산기</title>
 <style>
+:root {
+  color-scheme: light;
+  --ink: #18283b;
+  --muted: #43566d;
+  --navy: #183755;
+  --blue: #1756a0;
+  --line: #d5dee8;
+  --cols: minmax(0, 1fr) 76px 56px 56px;
+  --gap: 8px;
+}
 * { box-sizing: border-box; }
-body { background: #f1f5f9; color: #172034; font: 16px system-ui, sans-serif; }
-main { max-width: 520px; margin: 28px auto; padding: 0 12px; }
-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 16px; }
-h1 { font-size: clamp(19px, 4.5vw, 25px); margin: 0; }
-.byline { font-size: 13px; color: #64748b; white-space: nowrap; }
-form { background: white; border-radius: 12px; padding: 8px 12px; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, max-content); align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
-label { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
-.name { overflow-wrap: anywhere; }
-.sword-label { flex: 0 0 auto; font-size: 14px; }
-@media (max-width: 400px) { main { padding: 0 4px; } form { padding: 8px; } .row { gap: 5px; } .sword-label { font-size: 12px; } .name { font-size: 14px; } input { padding: 5px 3px; } }
-input { width: 100%; min-width: 0; padding: 6px; font: inherit; border: 1px solid #94a3b8; border-radius: 6px; }
-#times .row input[type="number"] { width: 40px; flex: 0 0 40px; padding: 6px 4px; appearance: textfield; -moz-appearance: textfield; }
+body { margin: 0; background: #eaf0f6; color: var(--ink); font: 16px/1.4 system-ui, -apple-system, sans-serif; }
+main { max-width: 540px; margin: 24px auto; padding: 0 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; padding: 18px 17px 16px; background: var(--navy); color: white; border-radius: 14px 14px 0 0; }
+h1 { font-size: clamp(19px, 4.5vw, 24px); line-height: 1.35; letter-spacing: -.6px; margin: 0; font-weight: 750; }
+.byline { font-size: 12px; font-weight: 600; color: #d7e5f4; white-space: nowrap; margin-left: auto; }
+#times { background: white; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; overflow: hidden; box-shadow: 0 4px 16px #1837550d; }
+.column-head, .row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: var(--gap); padding: 6px 14px; }
+.column-head { background: #dce7f2; color: #233e5a; font-size: 13px; font-weight: 750; min-height: 38px; border-bottom: 1px solid #c1d0df; text-align: center; white-space: nowrap; }
+.column-head span:first-child { text-align: left; }
+.row { min-height: 46px; border-bottom: 1px solid #dce4ed; }
+.row:nth-child(even) { background: #f4f7fa; }
+.row:focus-within { background: #e7f1ff; }
+.row .name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; letter-spacing: -.2px; }
+label { display: flex; align-items: center; min-width: 0; }
+/* Column headings replace repetitive row units; input accessible names are unchanged. */
+.row label { justify-content: center; font-size: 0; }
+.row .sword-label { display: none; }
+input { width: 100%; min-width: 0; padding: 8px; font: inherit; color: var(--ink); background: white; border: 1px solid #8da2b8; border-radius: 7px; }
+#times .row input[type="number"] { width: 42px; flex: 0 0 42px; height: 34px; padding: 3px 2px; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; -moz-appearance: textfield; }
 #times .row input[type="number"]::-webkit-inner-spin-button,
 #times .row input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-@media (max-width: 400px) { #times .row input[type="number"] { width: 36px; flex-basis: 36px; padding: 5px 3px; font-size: 14px; } }
-input:invalid { border-color: #b91c1c; }
-button { margin: 10px 0 4px; padding: 7px 12px; cursor: pointer; }
-dialog { width: min(360px, calc(100% - 32px)); border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; color: #172034; box-shadow: 0 12px 40px #17203433; }
-dialog::backdrop { background: #17203470; }
+#times .row input:disabled { background: #eef2f6; color: #43566d; opacity: 1; -webkit-text-fill-color: #43566d; }
+input:focus { outline: 2px solid #1d65b9; outline-offset: 1px; border-color: #1d65b9; }
+input:invalid { border-color: #b91c1c; background: #fff1f0; }
+button { font: inherit; font-weight: 700; min-height: 42px; padding: 8px 18px; border-radius: 8px; cursor: pointer; }
+button:focus-visible { outline: 3px solid #2a77cf; outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .55; }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; background: #fff; }
+#resetButton { background: #fff; color: #43566d; border: 1px solid #94a5b7; }
+#saveButton { color: white; background: var(--blue); border: 1px solid var(--blue); min-width: 110px; }
+#saveButton:not(:disabled):hover { background: #114581; }
+#resetButton:not(:disabled):hover { background: #edf2f7; }
+dialog { width: min(360px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 14px; padding: 20px; color: var(--ink); box-shadow: 0 12px 40px #17203433; }
+dialog::backdrop { background: #17203488; }
 dialog form { padding: 0; }
-dialog h2 { margin: 0 0 10px; font-size: 19px; }
+dialog h2 { margin: 0 0 10px; font-size: 20px; }
 dialog p { font-size: 14px; line-height: 1.5; margin: 8px 0; }
-dialog label { display: block; margin-top: 12px; }
+dialog label { display: block; margin-top: 12px; font-weight: 650; font-size: 14px; }
 dialog label input { margin-top: 5px; }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
-.dialog-buttons button { font: inherit; border: 1px solid #94a3b8; border-radius: 6px; background: #fff; }
-.dialog-buttons button[type="submit"] { color: white; background: #174a78; border-color: #174a78; }
+.dialog-buttons button { border: 1px solid #8da2b8; background: #fff; color: var(--ink); }
+.dialog-buttons button[type="submit"] { color: white; background: var(--blue); border-color: var(--blue); }
 #passwordMessage { color: #b91c1c; min-height: 1.5em; }
-button:disabled { cursor: default; opacity: .55; }
-.actions { display: flex; align-items: center; justify-content: space-between; }
-#saveButton { color: white; background: #174a78; border: 1px solid #174a78; border-radius: 6px; font-weight: 600; min-width: 76px; }
-#saveOverlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #17203466; }
+#saveOverlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #18283b85; }
 #saveOverlay[hidden], #toast[hidden] { display: none; }
-.spinner { width: 78px; height: 78px; border: 8px solid #ffffff60; border-top-color: #fff; border-radius: 50%; animation: spin .85s linear infinite; }
+.spinner { width: 82px; height: 82px; border: 8px solid #ffffff60; border-top-color: #fff; border-radius: 50%; animation: spin .85s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-#toast { position: fixed; z-index: 110; top: 18px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content; background: #174a78; color: #fff; border-radius: 9px; padding: 12px 18px; box-shadow: 0 4px 18px #17203430; font-size: 15px; text-align: center; pointer-events: none; }
+#toast { position: fixed; z-index: 110; top: 18px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content; background: #175c43; color: #fff; border-radius: 10px; padding: 13px 20px; box-shadow: 0 4px 18px #17203430; font-size: 15px; font-weight: 650; text-align: center; pointer-events: none; }
 #toast.error { background: #a42626; }
+@media (max-width: 400px) {
+  :root { --cols: minmax(0, 1fr) 66px 48px 48px; --gap: 5px; }
+  main { margin: 10px auto; padding: 0 7px; }
+  header { padding: 14px 12px 12px; }
+  .column-head, .row { padding-left: 10px; padding-right: 10px; }
+  .row .name { font-size: 14px; }
+  #times .row input[type="number"] { width: 38px; flex-basis: 38px; }
+  .actions { padding: 12px 10px; }
+}
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
 </style>
 <main>
 <header><h1>종탄길드 균격 잔여 시간 계산기</h1><span class="byline">by 시티즌2</span></header>
-<form id="times"><div id="rows"></div><div class="actions"><button type="button" id="resetButton">초기화</button><button type="button" id="saveButton">저장</button></div></form>
+<form id="times"><div class="column-head" aria-hidden="true"><span>길드원</span><span>칼(횟수)</span><span>분</span><span>초</span></div><div id="rows"></div><div class="actions"><button type="button" id="resetButton">초기화</button><button type="button" id="saveButton">저장</button></div></form>
 </main>
 <div id="saveOverlay" role="status" aria-label="저장 중" hidden><div class="spinner" aria-hidden="true"></div></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
