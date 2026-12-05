@@ -102,7 +102,7 @@ const rows = names.map(name => {
   return [...row.querySelectorAll('input')];
 });
 
-// v12: GitHub Pages에서 실행합니다. 잠금 충돌 자동 재시도 지원.
+// v15: v13 UI 유지, 저장 후 잔여 시간 내림차순 정렬 및 초기화 시 원래 순서 복원.
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzNaaEhv0YwPG0gvLc6TKVkNNBVYF-4SmgWLpQ_Xd0THlO2PWWr-4p4RKfHUZ_96iUeJw/exec';
 const dialog = document.querySelector('#passwordDialog');
 const passwordForm = document.querySelector('#passwordForm');
@@ -183,6 +183,26 @@ function render(times, force=false) {
     if (typeof value==='string') { input.value=value; baseline.set(k,input.value); }
   }));
 }
+// 화면의 행만 이동합니다. rows와 names의 원래 인덱스는 유지하여 저장 대상을 보호합니다.
+const rowContainer = document.querySelector('#rows');
+const rowElements = rows.map(inputs=>inputs[0].closest('.row'));
+function sortRowsByTime(restoreOriginal=false) {
+  const order = names.map((_,i)=>i);
+  if (!restoreOriginal) {
+    order.sort((a,b)=>{
+      const [,am,as] = rows[a].map(input=>input.value);
+      const [,bm,bs] = rows[b].map(input=>input.value);
+      const aBlank = am==='' && as==='';
+      const bBlank = bm==='' && bs==='';
+      if (aBlank!==bBlank) return aBlank ? 1 : -1;
+      // 초는 0~59이므로 분을 먼저 비교한 뒤 초를 비교하면 총 잔여 시간 순서와 같습니다.
+      return Number(bm)-Number(am) || Number(bs)-Number(as) || a-b;
+    });
+  }
+  if (order.every((i,pos)=>rowContainer.children[pos]===rowElements[i])) return;
+  // 기존 DOM 요소를 이동하므로 입력값과 이벤트 리스너가 그대로 유지됩니다.
+  rowContainer.append(...order.map(i=>rowElements[i]));
+}
 function validState(times) {
   return !!times && names.every(name=>Array.isArray(times[name]) && times[name].length===3 && times[name].every((v,j)=>typeof v==='string' && (v==='' || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && (j!==2 || Number(v)<=59)))));
 }
@@ -190,14 +210,15 @@ function hasInvalid() {
   return rows.flat().some(input=>!input.validity.valid || (input.value!=='' && !Number.isSafeInteger(Number(input.value))));
 }
 async function loadTimes() {
-  if (reading || busy || passwordBusy || dialog.open || pending.size || !online) return;
+  if (reading || busy || passwordBusy || dialog.open || pending.size || !online || (loaded && rowContainer.contains(document.activeElement))) return;
   reading=true;
   const epoch=readEpoch;
   try {
     const times=await rpc('getGuildTimes');
-    if(epoch!==readEpoch || busy || passwordBusy || pending.size || dialog.open) return;
+    if(epoch!==readEpoch || busy || passwordBusy || pending.size || dialog.open || (loaded && rowContainer.contains(document.activeElement))) return;
     if(!validState(times)) throw new Error('구글시트의 데이터 형식이 올바르지 않습니다.');
     render(times,!loaded);
+    sortRowsByTime();
     loaded=true; retries=0;
     clearTimeout(retryTimer); retryTimer=null;
   } catch(error) {
@@ -244,6 +265,7 @@ async function saveChanges() {
         rows[i][j].value=value; baseline.set(k,value); pending.delete(k);
       });
     }
+    sortRowsByTime();
     notify('저장이 완료 되었습니다');
   } catch(error) {
     notify('저장 실패: '+errorText(error)+' (입력값 유지)',true);
@@ -300,7 +322,7 @@ passwordForm.addEventListener('submit',async event=>{
       if(!result.ok){passwordMessage.textContent=result.message;passwordInput.select();return;}
       if(result.mode==='change'){managementCode=entered;showPasswordMode('change');return;}
       if(result.mode==='reset'){
-        pending.clear(); render(result.times,true); dialog.close();
+        pending.clear(); render(result.times,true); sortRowsByTime(true); dialog.close();
         notify('초기화가 완료되었습니다.');
       }
     }
