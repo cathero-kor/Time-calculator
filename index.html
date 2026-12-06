@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- v19: 가독성 개선 UI (Apps Script v13 그대로 사용) -->
+<!-- v20: 잔여 시간 숫자와 단위 간격 개선 (Apps Script v13 그대로 사용) -->
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,8 +55,16 @@ input { width: 100%; min-width: 0; padding: 8px; font: inherit; color: var(--ink
 .remaining[data-band="orange"] { --time-bg: #ffead8; --time-border: #f1b77c; --time-ink: #873b0b; }
 .remaining[data-band="red"] { --time-bg: #ffe0e6; --time-border: #ed9bad; --time-ink: #8a1634; }
 .row.is-mine .remaining:not([data-band="neutral"]) { --time-bg: #cce8ff; --time-border: #83bdf4; --time-ink: #073e9b; }
-.remaining label { justify-content: center; gap: 1px; font-size: 12px; font-weight: 750; white-space: nowrap; }
-#times .row .remaining input { border: 1px solid transparent; background: transparent; color: inherit; width: 100%; min-width: 0; border-radius: 5px; padding: 1px 0; }
+.remaining label { display: inline-flex; align-items: center; justify-content: center; gap: 1px; font-size: 12px; font-weight: 750; line-height: 1; white-space: nowrap; }
+.remaining label span { display: inline-block; line-height: 1; transform: translateY(0.5px); }
+#times .row .remaining input { border: 1px solid transparent; background: transparent; color: inherit; width: 100%; min-width: 0; border-radius: 5px; padding: 0; line-height: 1; text-align: right; }
+/* 지원 브라우저에서는 숫자 길이에 맞춰 입력폭을 조절해 단위와 두 시간 묶음을 가깝게 배치. */
+@supports (field-sizing: content) {
+  .remaining { grid-template-columns: minmax(0,max-content) minmax(0,max-content); justify-content: center; gap: 5px; }
+  #times .row .remaining input { field-sizing: content; width: auto; min-width: 1.25ch; max-width: 100%; }
+  .remaining label { min-width: 0; }
+  .remaining label span { transform: translateY(0.5px); }
+}
 #times .row .remaining input:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
 #times .row .remaining input:focus { background: #ffffffb8; }
 input:focus { outline: 2px solid #1d65b9; outline-offset: 1px; border-color: #1d65b9; }
