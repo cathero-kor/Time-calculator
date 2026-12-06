@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- v20: 잔여 시간 숫자와 단위 간격 개선 (Apps Script v13 그대로 사용) -->
+<!-- v23: 12시간 초과부터 30분마다 무지개 강조 강화, 16시간 최대 (Apps Script v13 유지) -->
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,6 +40,37 @@ h1 em { font-style: normal; color: #ffdc77; }
 .edited-cell { display: flex; justify-content: center; min-width: 0; }
 .row .last-edited { display: inline-block; padding: 3px 6px; border-radius: 20px; background: #dce4ef; color: #263a53; font-size: 12px; line-height: 1.25; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .row .last-edited[hidden] { display: none; }
+/* v23: 12시간 초과부터 30분 간격으로 1~9단계. 16시간 이후 최대 강도 유지. */
+.row .last-edited.is-overdue {
+  --rainbow-duration: 4s;
+  --shimmer-duration: 2s;
+  --glow-radius: 7px;
+  --glow-alpha: .67;
+  --rainbow-saturation: 1;
+  background: linear-gradient(110deg,#ffc2d0,#ffe3a1,#fff4ae,#bcefc4,#b5e4ff,#d9c6ff,#ffc2d0,#ffe3a1,#fff4ae,#bcefc4,#b5e4ff,#d9c6ff,#ffc2d0);
+  background-size: 200% 100%;
+  color: #25334a;
+  filter: saturate(var(--rainbow-saturation));
+  box-shadow: 0 0 0 1px #d5b5e9, 0 0 5px #b3a0ed66;
+  animation: overdue-rainbow var(--rainbow-duration) linear infinite, overdue-shimmer var(--shimmer-duration) ease-in-out infinite;
+}
+.row .last-edited.is-overdue[data-overdue-level="2"] { --rainbow-duration: 3.675s; --shimmer-duration: 1.900s; --glow-radius: 7.75px; --glow-alpha: 0.699; --rainbow-saturation: 1.081; }
+.row .last-edited.is-overdue[data-overdue-level="3"] { --rainbow-duration: 3.350s; --shimmer-duration: 1.800s; --glow-radius: 8.50px; --glow-alpha: 0.728; --rainbow-saturation: 1.163; }
+.row .last-edited.is-overdue[data-overdue-level="4"] { --rainbow-duration: 3.025s; --shimmer-duration: 1.700s; --glow-radius: 9.25px; --glow-alpha: 0.756; --rainbow-saturation: 1.244; }
+.row .last-edited.is-overdue[data-overdue-level="5"] { --rainbow-duration: 2.700s; --shimmer-duration: 1.600s; --glow-radius: 10.00px; --glow-alpha: 0.785; --rainbow-saturation: 1.325; }
+.row .last-edited.is-overdue[data-overdue-level="6"] { --rainbow-duration: 2.375s; --shimmer-duration: 1.500s; --glow-radius: 10.75px; --glow-alpha: 0.814; --rainbow-saturation: 1.406; }
+.row .last-edited.is-overdue[data-overdue-level="7"] { --rainbow-duration: 2.050s; --shimmer-duration: 1.400s; --glow-radius: 11.50px; --glow-alpha: 0.843; --rainbow-saturation: 1.488; }
+.row .last-edited.is-overdue[data-overdue-level="8"] { --rainbow-duration: 1.725s; --shimmer-duration: 1.300s; --glow-radius: 12.25px; --glow-alpha: 0.871; --rainbow-saturation: 1.569; }
+.row .last-edited.is-overdue[data-overdue-level="9"] { --rainbow-duration: 1.400s; --shimmer-duration: 1.200s; --glow-radius: 13.00px; --glow-alpha: 0.900; --rainbow-saturation: 1.650; }
+@keyframes overdue-rainbow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes overdue-shimmer {
+  0%,100% { box-shadow: 0 0 0 1px #d5b5e9, 0 0 2px #b3a0ed44; }
+  50% { box-shadow: 0 0 0 1px #d5b5e9, 0 0 var(--glow-radius) rgba(179,160,237,var(--glow-alpha)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row .last-edited.is-overdue { animation: none; background-size: 100% 100%; }
+}
+
 label { display: flex; align-items: center; min-width: 0; }
 .row .sword-field { justify-content: center; }
 input { width: 100%; min-width: 0; padding: 8px; font: inherit; color: var(--ink); background: white; border: 1px solid #8da2b8; border-radius: 7px; }
@@ -259,12 +290,26 @@ function relativeEditedTime(stamp, now) {
   if (minutes<1440) return Math.floor(minutes/60)+'시간 전';
   return Math.floor(minutes/1440)+'일 전';
 }
+function overdueLevel(stamp, now) {
+  if (!Number.isSafeInteger(stamp) || stamp<=0) return 0;
+  const elapsed=now-stamp;
+  const start=12*60*60*1000, step=30*60*1000;
+  return elapsed<=start ? 0 : Math.min(9,1+Math.floor((elapsed-start)/step));
+}
 function refreshEditedLabels() {
   const now=currentServerTime();
   editedLabels.forEach((label,i)=>{
     const stamp=lastEdited[names[i]];
     const exists=Number.isSafeInteger(stamp) && stamp>0;
     label.hidden=!exists;
+    // 저장된 수정 시각 기준으로 30분마다 강화하고, 초기화/저장 후 즉시 해제합니다.
+    const level=overdueLevel(stamp,now);
+    label.classList.toggle('is-overdue',level>0);
+    if (level>0) {
+      if(label.dataset.overdueLevel!==String(level)) label.dataset.overdueLevel=String(level);
+    } else if ('overdueLevel' in label.dataset) {
+      delete label.dataset.overdueLevel;
+    }
     const text=exists ? relativeEditedTime(stamp,now) : '';
     if(label.textContent!==text) label.textContent=text;
   });
