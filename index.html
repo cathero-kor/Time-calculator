@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- v18: 길드원별 마지막 수정 시각 표시 (Apps Script v13) -->
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,15 +28,19 @@ h1 { font-size: clamp(19px, 4.5vw, 24px); line-height: 1.35; letter-spacing: -.6
 .row { min-height: 46px; border-bottom: 1px solid #dce4ed; }
 .row:nth-child(even) { background: #f4f7fa; }
 .row:focus-within { background: #e7f1ff; }
-.row .name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; letter-spacing: -.2px; }
+.row .name { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 2px 5px; font-weight: 700; font-size: 15px; letter-spacing: -.2px; }
+.row .nickname { white-space: nowrap; }
 /* v16: 이 브라우저에서 기억한 캐릭터만 강조 (행 정렬과 무관). */
 .row.is-mine { background: #dbeafe; box-shadow: inset 0 0 0 2px #2563eb; }
 .row.is-mine:focus-within { background: #cfe4ff; }
 .row.is-mine .name { color: #1d4ed8; }
-.row.is-mine .name::before { content: "★"; color: #1d4ed8; font-size: .9em; margin-right: 4px; }
+.row.is-mine .nickname::before { content: "★"; color: #1d4ed8; font-size: .9em; margin-right: 4px; }
 /* v17: 강조된 닉네임 옆에만 작은 안내 문구 표시 */
 .row .my-character-label { display: none; }
-.row.is-mine .my-character-label { display: inline-block; margin-left: 9px; font-size: 9px; font-weight: 600; color: #1d4ed8; letter-spacing: 0; white-space: nowrap; vertical-align: baseline; }
+.row.is-mine .my-character-label { display: inline-block; margin-left: 0; font-size: 9px; font-weight: 600; color: #1d4ed8; letter-spacing: 0; white-space: nowrap; vertical-align: baseline; }
+/* v18: 닉네임과 같은 줄에 작은 수정 시각 배지. 공간이 부족하면 자연스럽게 줄바꿈. */
+.row .last-edited { display: inline-block; padding: 2px 5px; border-radius: 7px; background: #e0e7ef; color: #43566d; font-size: 11px; line-height: 1.25; font-weight: 550; letter-spacing: -.2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .last-edited[hidden] { display: none; }
 label { display: flex; align-items: center; min-width: 0; }
 /* Column headings replace repetitive row units; input accessible names are unchanged. */
 .row label { justify-content: center; font-size: 0; }
@@ -77,7 +82,8 @@ dialog label input { margin-top: 5px; }
   main { margin: 10px auto; padding: 0 7px; }
   header { padding: 14px 12px 12px; }
   .column-head, .row { padding-left: 10px; padding-right: 10px; }
-  .row .name { font-size: 14px; }
+  .row .name { font-size: 14px; gap: 2px 4px; }
+  .row .last-edited { font-size: 10px; padding: 2px 4px; }
   #times .row input[type="number"] { width: 38px; flex-basis: 38px; }
   .actions { padding: 12px 10px; }
 }
@@ -105,7 +111,7 @@ const form = document.querySelector('#times');
 const rows = names.map(name => {
   const row = document.createElement('div');
   row.className = 'row';
-  row.innerHTML = '<span class="name">'+name+'<span class="my-character-label" aria-hidden="true">내 캐릭터</span></span><label><span class="sword-label">칼(횟수)</span><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 칼 개수"></label><label><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" value="" aria-label="'+name+' 초">초</label>';
+  row.innerHTML = '<span class="name"><span class="nickname">'+name+'</span><span class="my-character-label" aria-hidden="true">내 캐릭터</span><span class="last-edited" hidden></span></span><label><span class="sword-label">칼(횟수)</span><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 칼 개수"></label><label><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" value="" aria-label="'+name+' 초">초</label>';
   document.querySelector('#rows').append(row);
   return [...row.querySelectorAll('input')];
 });
@@ -194,6 +200,37 @@ function render(times, force=false) {
 // 화면의 행만 이동합니다. rows와 names의 원래 인덱스는 유지하여 저장 대상을 보호합니다.
 const rowContainer = document.querySelector('#rows');
 const rowElements = rows.map(inputs=>inputs[0].closest('.row'));
+const editedLabels = rowElements.map(row=>row.querySelector('.last-edited'));
+let lastEdited = Object.create(null);
+let serverClock = null;
+function currentServerTime() {
+  return serverClock ? serverClock.epoch + (performance.now()-serverClock.monotonic) : Date.now();
+}
+function relativeEditedTime(stamp, now) {
+  const minutes=Math.max(0,Math.floor((now-stamp)/60000));
+  if (minutes<1) return '방금 전';
+  if (minutes<60) return minutes+'분 전';
+  if (minutes<1440) return Math.floor(minutes/60)+'시간 전';
+  return Math.floor(minutes/1440)+'일 전';
+}
+function refreshEditedLabels() {
+  const now=currentServerTime();
+  editedLabels.forEach((label,i)=>{
+    const stamp=lastEdited[names[i]];
+    const exists=Number.isSafeInteger(stamp) && stamp>0;
+    label.hidden=!exists;
+    const text=exists ? relativeEditedTime(stamp,now) : '';
+    if(label.textContent!==text) label.textContent=text;
+  });
+}
+function renderEditedTimes(times) {
+  // 오래된 서버 응답과도 호환: 메타데이터가 없으면 배지를 숨깁니다.
+  lastEdited=times?._updatedAt || Object.create(null);
+  if(Number.isSafeInteger(times?._serverNow) && times._serverNow>0) {
+    serverClock={epoch:times._serverNow,monotonic:performance.now()};
+  }
+  refreshEditedLabels();
+}
 const MY_CHARACTER_KEY = 'jongtan-guild-my-character-v1';
 let myCharacter = '';
 try {
@@ -205,8 +242,9 @@ function highlightMyCharacter() {
     const mine = names[i] === myCharacter;
     row.classList.toggle('is-mine',mine);
     const label = row.querySelector('.name');
-    if (mine) label.setAttribute('aria-label',names[i]+' (내 캐릭터)');
-    else label.removeAttribute('aria-label');
+    const nickname=label.querySelector('.nickname');
+    if (mine) nickname.setAttribute('aria-label',names[i]+' (내 캐릭터)');
+    else nickname.removeAttribute('aria-label');
   });
 }
 function rememberSavedCharacter(batch) {
@@ -252,6 +290,7 @@ async function loadTimes() {
     if(epoch!==readEpoch || busy || passwordBusy || pending.size || dialog.open || (loaded && rowContainer.contains(document.activeElement))) return;
     if(!validState(times)) throw new Error('구글시트의 데이터 형식이 올바르지 않습니다.');
     render(times,!loaded);
+    renderEditedTimes(times);
     sortRowsByTime();
     loaded=true; retries=0;
     clearTimeout(retryTimer); retryTimer=null;
@@ -290,7 +329,7 @@ async function saveChanges() {
     if (!result || result.ok!==true) throw new Error('서버에서 저장을 확인하지 못했습니다.');
     // v10 서버는 저장 직후의 전체 최신 기록을 함께 반환합니다. 추가 GET 불필요.
     if(validState(result.times)) {
-      pending.clear(); render(result.times,true);
+      pending.clear(); render(result.times,true); renderEditedTimes(result.times);
     } else {
       // 이전 API 응답과도 호환됩니다.
       batch.forEach(([k,change])=>{
@@ -320,7 +359,9 @@ rows.forEach((inputs,i)=>inputs.forEach((input,j)=>{
 saveButton.addEventListener('click',saveChanges);
 window.addEventListener('beforeunload',event=>{if(pending.size){event.preventDefault();event.returnValue='';}});
 setInterval(()=>{if(!document.hidden && !pending.size) loadTimes();},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden && !pending.size) loadTimes();});
+// 상대 시간 표시는 서버 추가 호출 없이 갱신합니다.
+setInterval(()=>{if(!document.hidden) refreshEditedLabels();},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshEditedLabels(); if(!pending.size) loadTimes();}});
 
 function showPasswordMode(mode) {
   passwordMode=mode;
@@ -357,7 +398,7 @@ passwordForm.addEventListener('submit',async event=>{
       if(!result.ok){passwordMessage.textContent=result.message;passwordInput.select();return;}
       if(result.mode==='change'){managementCode=entered;showPasswordMode('change');return;}
       if(result.mode==='reset'){
-        pending.clear(); render(result.times,true); sortRowsByTime(true); dialog.close();
+        pending.clear(); render(result.times,true); renderEditedTimes(result.times); sortRowsByTime(true); dialog.close();
         notify('초기화가 완료되었습니다.');
       }
     }
