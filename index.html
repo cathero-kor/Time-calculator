@@ -28,6 +28,11 @@ h1 { font-size: clamp(19px, 4.5vw, 24px); line-height: 1.35; letter-spacing: -.6
 .row:nth-child(even) { background: #f4f7fa; }
 .row:focus-within { background: #e7f1ff; }
 .row .name { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; letter-spacing: -.2px; }
+/* v16: 이 브라우저에서 기억한 캐릭터만 강조 (행 정렬과 무관). */
+.row.is-mine { background: #dbeafe; box-shadow: inset 0 0 0 2px #2563eb; }
+.row.is-mine:focus-within { background: #cfe4ff; }
+.row.is-mine .name { color: #1d4ed8; }
+.row.is-mine .name::before { content: "★"; color: #1d4ed8; font-size: .9em; margin-right: 4px; }
 label { display: flex; align-items: center; min-width: 0; }
 /* Column headings replace repetitive row units; input accessible names are unchanged. */
 .row label { justify-content: center; font-size: 0; }
@@ -102,7 +107,7 @@ const rows = names.map(name => {
   return [...row.querySelectorAll('input')];
 });
 
-// v15: v13 UI 유지, 저장 후 잔여 시간 내림차순 정렬 및 초기화 시 원래 순서 복원.
+// v16: v15 정렬 및 초기화 유지, 마지막 단일 닉네임 저장 성공 시 브라우저별 강조.
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzNaaEhv0YwPG0gvLc6TKVkNNBVYF-4SmgWLpQ_Xd0THlO2PWWr-4p4RKfHUZ_96iUeJw/exec';
 const dialog = document.querySelector('#passwordDialog');
 const passwordForm = document.querySelector('#passwordForm');
@@ -186,6 +191,32 @@ function render(times, force=false) {
 // 화면의 행만 이동합니다. rows와 names의 원래 인덱스는 유지하여 저장 대상을 보호합니다.
 const rowContainer = document.querySelector('#rows');
 const rowElements = rows.map(inputs=>inputs[0].closest('.row'));
+const MY_CHARACTER_KEY = 'jongtan-guild-my-character-v1';
+let myCharacter = '';
+try {
+  const stored = localStorage.getItem(MY_CHARACTER_KEY);
+  if (names.includes(stored)) myCharacter = stored;
+} catch { /* 저장소 차단 시 현재 페이지에서만 강조합니다. */ }
+function highlightMyCharacter() {
+  rowElements.forEach((row,i)=>{
+    const mine = names[i] === myCharacter;
+    row.classList.toggle('is-mine',mine);
+    const label = row.querySelector('.name');
+    if (mine) label.setAttribute('aria-label',names[i]+' (내 캐릭터)');
+    else label.removeAttribute('aria-label');
+  });
+}
+function rememberSavedCharacter(batch) {
+  const changedNames = new Set(batch.map(([,change])=>change.name));
+  // 여러 명의 기록을 한꺼번에 저장할 때는 기존 강조 대상을 유지합니다.
+  if (changedNames.size !== 1) return;
+  const [name] = changedNames;
+  if (!names.includes(name)) return;
+  myCharacter = name;
+  try { localStorage.setItem(MY_CHARACTER_KEY,name); } catch { /* 현재 페이지에서는 계속 강조 */ }
+  highlightMyCharacter();
+}
+highlightMyCharacter();
 function sortRowsByTime(restoreOriginal=false) {
   const order = names.map((_,i)=>i);
   if (!restoreOriginal) {
@@ -265,6 +296,7 @@ async function saveChanges() {
         rows[i][j].value=value; baseline.set(k,value); pending.delete(k);
       });
     }
+    rememberSavedCharacter(batch);
     sortRowsByTime();
     notify('저장이 완료 되었습니다');
   } catch(error) {
