@@ -33,6 +33,9 @@ h1 { font-size: clamp(19px, 4.5vw, 24px); line-height: 1.35; letter-spacing: -.6
 .row.is-mine:focus-within { background: #cfe4ff; }
 .row.is-mine .name { color: #1d4ed8; }
 .row.is-mine .name::before { content: "★"; color: #1d4ed8; font-size: .9em; margin-right: 4px; }
+/* v17: 강조된 닉네임 옆에만 작은 안내 문구 표시 */
+.row .my-character-label { display: none; }
+.row.is-mine .my-character-label { display: inline-block; margin-left: 9px; font-size: 9px; font-weight: 600; color: #1d4ed8; letter-spacing: 0; white-space: nowrap; vertical-align: baseline; }
 label { display: flex; align-items: center; min-width: 0; }
 /* Column headings replace repetitive row units; input accessible names are unchanged. */
 .row label { justify-content: center; font-size: 0; }
@@ -102,7 +105,7 @@ const form = document.querySelector('#times');
 const rows = names.map(name => {
   const row = document.createElement('div');
   row.className = 'row';
-  row.innerHTML = '<span class="name">'+name+'</span><label><span class="sword-label">칼(횟수)</span><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 칼 개수"></label><label><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" value="" aria-label="'+name+' 초">초</label>';
+  row.innerHTML = '<span class="name">'+name+'<span class="my-character-label" aria-hidden="true">내 캐릭터</span></span><label><span class="sword-label">칼(횟수)</span><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 칼 개수"></label><label><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 분">분</label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" value="" aria-label="'+name+' 초">초</label>';
   document.querySelector('#rows').append(row);
   return [...row.querySelectorAll('input')];
 });
