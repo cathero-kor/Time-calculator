@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- v23: 12시간 초과부터 30분마다 무지개 강조 강화, 16시간 최대 (Apps Script v13 유지) -->
+<!-- v25: 숫자 입력칸을 선택하면 기존 숫자 전체 선택, 명단 안내 문구 삭제. Apps Script v15 연동 유지. -->
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -74,9 +74,7 @@ h1 em { font-style: normal; color: #ffdc77; }
 label { display: flex; align-items: center; min-width: 0; }
 .row .sword-field { justify-content: center; }
 input { width: 100%; min-width: 0; padding: 8px; font: inherit; color: var(--ink); background: white; border: 1px solid #8da2b8; border-radius: 7px; }
-#times .row input[type="number"] { height: 34px; padding: 2px; font-size: 17px; font-weight: 780; font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; -moz-appearance: textfield; }
-#times .row input[type="number"]::-webkit-inner-spin-button,
-#times .row input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#times .row input.numeric-input { height: 34px; padding: 2px; font-size: 17px; font-weight: 780; font-variant-numeric: tabular-nums; text-align: center; appearance: textfield; -moz-appearance: textfield; }
 #times .row .sword-field input { width: 48px; border: 1.5px solid #9cb0cb; border-radius: 8px; }
 #times .row .sword-field input:disabled { background: #eef2f6; color: #43566d; opacity: 1; -webkit-text-fill-color: #43566d; }
 /* 시안의 색상 기준: 10분 초과 초록, 정확히 10분 노랑, 8~10분 미만 주황, 8분 미만 빨강. */
@@ -106,10 +104,10 @@ button:disabled { cursor: default; opacity: .52; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 15px 9px 11px; background: #fff; }
 .actions button { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; font-size: 17px; }
 .actions svg { width: 20px; height: 20px; flex: 0 0 20px; }
-#resetButton { background: linear-gradient(#fff,#e8eef6); color: #263b55; border: 1.5px solid #91a5c1; box-shadow: 0 2px 3px #18375518; }
+#editMembersButton { background: linear-gradient(#fff,#e8eef6); color: #263b55; border: 1.5px solid #91a5c1; box-shadow: 0 2px 3px #18375518; }
 #saveButton { color: white; background: linear-gradient(#1676ef,#0648bc); border: 1.5px solid #0645aa; box-shadow: 0 2px 4px #18375530; }
 #saveButton:not(:disabled):hover { background: #0754c7; }
-#resetButton:not(:disabled):hover { background: #edf2f7; }
+#editMembersButton:not(:disabled):hover { background: #edf2f7; }
 dialog { width: min(360px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: 14px; padding: 20px; color: var(--ink); box-shadow: 0 12px 40px #17203433; }
 dialog::backdrop { background: #17203488; }
 dialog form { padding: 0; }
@@ -151,37 +149,68 @@ dialog label input { margin-top: 5px; }
   .row .name { font-size: 13px; }
   .row .last-edited { font-size: 10px; }
   #times .row .sword-field input { width: 34px; }
-  #times .row input[type="number"] { font-size: 16px; }
+  #times .row input.numeric-input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+#emptyMembers { text-align: center; color: var(--muted); padding: 20px 8px; margin: 0; }
+#rosterDialog { width: min(420px, calc(100% - 28px)); max-height: calc(100dvh - 30px); overflow: auto; }
+#rosterDialog .roster-summary { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; margin: 10px 0 6px; }
+#rosterList { max-height: min(43dvh, 360px); overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
+#rosterList .member-item { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 6px 9px; min-height: 43px; border-bottom: 1px solid var(--line); }
+#rosterList .member-item:last-child { border-bottom: 0; }
+#rosterList .member-item:nth-child(even) { background: #edf3fa; }
+#rosterList .member-item span { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+#rosterList .member-item button { flex: 0 0 auto; color: #a42626; background: #fff1f0; border: 1px solid #e5a2a0; min-height: 30px; padding: 4px 10px; font-size: 13px; }
+#rosterList .no-members { color: var(--muted); text-align: center; padding: 14px 8px; font-size: 14px; }
+#rosterDialog .add-member { display: flex; align-items: center; gap: 7px; margin-top: 12px; }
+#rosterDialog .add-member input { flex: 1 1 auto; min-height: 42px; }
+#rosterDialog .add-member button { flex: 0 0 auto; background: #e8f2ff; border: 1px solid #91b3df; color: #0646a9; padding: 8px 14px; }
+#rosterMessage { font-size: 13px; color: #b91c1c; min-height: 1.5em; margin: 4px 0; }
+#rosterSave { background: var(--blue); color: white; border-color: var(--blue); }
 </style>
 <main>
 <header><h1>종탄길드 균격 <em>잔여 시간</em> 계산기</h1><span class="byline">by 시티즌2</span></header>
-<form id="times"><div class="column-head" aria-hidden="true"><span>길드원</span><span>마지막 수정</span><span>칼(횟수)</span><span>잔여 시간</span></div><div id="rows"></div><div class="actions"><button type="button" id="resetButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4v6h-6M4 20v-6h6"/><path d="M4.7 9a8 8 0 0 1 13.2-3.2L20 8M4 16l2.1 2.2A8 8 0 0 0 19.3 15"/></svg>초기화</button><button type="button" id="saveButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>저장</button></div></form>
+<form id="times"><div class="column-head" aria-hidden="true"><span>길드원</span><span>마지막 수정</span><span>칼(횟수)</span><span>잔여 시간</span></div><div id="rows"></div><p id="emptyMembers" hidden>등록된 길드원이 없습니다.</p><div class="actions"><button type="button" id="editMembersButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M21 8v6M18 11h6"/></svg>길드원 수정</button><button type="button" id="saveButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>저장</button></div></form>
 </main>
 <div id="saveOverlay" role="status" aria-label="저장 중" hidden><div class="spinner" aria-hidden="true"></div></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="passwordDialog" aria-labelledby="passwordTitle">
   <form id="passwordForm" novalidate>
-    <h2 id="passwordTitle">초기화 비밀번호</h2>
-    <p id="passwordHelp">초기화하려면 비밀번호를 입력해 주세요.</p>
+    <h2 id="passwordTitle">길드원 수정 비밀번호</h2>
+    <p id="passwordHelp">기존 초기화 비밀번호를 입력해 주세요.</p>
     <label for="passwordInput" id="passwordLabel">비밀번호</label>
     <input id="passwordInput" type="password" autocomplete="off" maxlength="128" aria-describedby="passwordMessage" required>
     <p id="passwordMessage" role="alert"></p>
     <div class="dialog-buttons"><button type="button" id="cancelPassword">취소</button><button type="submit" id="confirmPassword">확인</button></div>
   </form>
 </dialog>
+<dialog id="rosterDialog" aria-labelledby="rosterTitle">
+  <h2 id="rosterTitle">길드원 수정</h2>
+  <div class="roster-summary"><span>등록된 길드원</span><strong id="rosterCount">0명</strong></div>
+  <div id="rosterList" aria-label="길드원 명단"></div>
+  <div class="add-member">
+    <input id="newMember" type="text" maxlength="40" placeholder="추가할 닉네임" aria-label="추가할 길드원 닉네임" autocomplete="off">
+    <button id="addMember" type="button">추가</button>
+  </div>
+  <p id="rosterMessage" role="alert"></p>
+  <div class="dialog-buttons"><button type="button" id="rosterCancel">취소</button><button type="button" id="rosterSave">저장하기</button></div>
+</dialog>
 <script>
-const names = ['일진꼬미','시러','선킹','다람쥐뿔남','으시','꽃께','노노카','산울','흐르는별','브릭이','치지직','시티즌2','이삭','ssragi'];
+let names = [];
+let rows = [], rowElements = [], remainingFields = [], editedLabels = [];
 const form = document.querySelector('#times');
-const rows = names.map(name => {
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.innerHTML = '<span class="name"><span class="nickname">'+name+'</span><span class="my-character-label" aria-hidden="true">내 캐릭터</span></span><span class="edited-cell"><span class="last-edited" hidden></span></span><label class="sword-field"><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 칼 개수"></label><div class="remaining" data-band="neutral"><label><input type="number" min="0" step="1" inputmode="numeric" value="" aria-label="'+name+' 분"><span aria-hidden="true">분</span></label><label><input type="number" min="0" max="59" step="1" inputmode="numeric" value="" aria-label="'+name+' 초"><span aria-hidden="true">초</span></label></div>';
-  document.querySelector('#rows').append(row);
-  return [...row.querySelectorAll('input')];
-});
-
+const emptyMembers = document.querySelector('#emptyMembers');
+const MAX_MEMBERS = 200;
+const RESERVED_NAMES = ['_members','_updatedAt','_serverNow','__proto__','constructor','prototype'];
+function validMemberName(name) {
+  return typeof name==='string' && name.length>=1 && name.length<=40 &&
+    name===name.trim() && !/[\u0000-\u001f\u007f]/.test(name) &&
+    !/^[=]/.test(name) && !RESERVED_NAMES.includes(name);
+}
+function validRoster(members) {
+  return Array.isArray(members) && members.length<=MAX_MEMBERS &&
+    members.every(validMemberName) && new Set(members).size===members.length;
+}
 // v16: v15 정렬 및 초기화 유지, 마지막 단일 닉네임 저장 성공 시 브라우저별 강조.
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzNaaEhv0YwPG0gvLc6TKVkNNBVYF-4SmgWLpQ_Xd0THlO2PWWr-4p4RKfHUZ_96iUeJw/exec';
 const dialog = document.querySelector('#passwordDialog');
@@ -191,7 +220,16 @@ const passwordMessage = document.querySelector('#passwordMessage');
 const saveButton = document.querySelector('#saveButton');
 const saveOverlay = document.querySelector('#saveOverlay');
 const toast = document.querySelector('#toast');
-const resetButton = document.querySelector('#resetButton');
+const editMembersButton = document.querySelector('#editMembersButton');
+const rosterDialog = document.querySelector('#rosterDialog');
+const rosterList = document.querySelector('#rosterList');
+const rosterCount = document.querySelector('#rosterCount');
+const rosterInput = document.querySelector('#newMember');
+const addMemberButton = document.querySelector('#addMember');
+const rosterMessage = document.querySelector('#rosterMessage');
+const rosterCancel = document.querySelector('#rosterCancel');
+const rosterSave = document.querySelector('#rosterSave');
+let rosterPassword='', rosterOriginal=[], rosterDraft=[], rosterBusy=false;
 const confirmPassword = document.querySelector('#confirmPassword');
 const cancelPassword = document.querySelector('#cancelPassword');
 const pending = new Map();
@@ -251,22 +289,71 @@ function hideToast() {
 }
 function controls() {
   rows.flat().forEach(input=>{input.disabled=!loaded || saving;});
-  resetButton.disabled=!loaded || busy || passwordBusy;
-  saveButton.disabled=!loaded || busy || passwordBusy || !pending.size;
+  editMembersButton.disabled=!loaded || busy || passwordBusy || rosterBusy || rosterDialog.open;
+  saveButton.disabled=!loaded || busy || passwordBusy || rosterBusy || rosterDialog.open || !pending.size;
 }
 function key(i,j) { return i+':'+j; }
+// type=text + inputmode=numeric: PC/모바일 모두 숫자 전체 선택을 지원합니다.
+// 숫자 입력 제약은 기존과 동일하게 별도로 검증합니다.
+function validateNumericInput(input,j) {
+  const value=input.value;
+  const valid=value==='' || (/^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && (j!==2 || Number(value)<=59));
+  input.setCustomValidity(valid?'':(j===2?'초는 0~59로 입력해 주세요.':'0 이상의 정수를 입력해 주세요.'));
+  return valid;
+}
+function selectNumericInput(input) {
+  if(!input.disabled && input.value!=='') input.setSelectionRange(0,input.value.length);
+}
 function render(times, force=false) {
+  syncRows(times._members);
   rows.forEach((inputs,i)=>inputs.forEach((input,j)=>{
     const k=key(i,j);
     if (!force && (pending.has(k) || document.activeElement===input)) return;
     const value=times[names[i]]?.[j];
-    if (typeof value==='string') { input.value=value; baseline.set(k,input.value); }
+    if (typeof value==='string') { input.value=value; validateNumericInput(input,j); baseline.set(k,input.value); }
   }));
 }
 // 화면의 행만 이동합니다. rows와 names의 원래 인덱스는 유지하여 저장 대상을 보호합니다.
 const rowContainer = document.querySelector('#rows');
-const rowElements = rows.map(inputs=>inputs[0].closest('.row'));
-const remainingFields = rowElements.map(row=>row.querySelector('.remaining'));
+// 서버 명단이 달라질 때만 행을 다시 구성합니다. 입력이 있는 경우 조회를 중지하므로 입력은 덮어쓰지 않습니다.
+function syncRows(members) {
+  if (!validRoster(members)) throw new Error('길드원 명단 형식이 올바르지 않습니다. Apps Script v15를 배포해 주세요.');
+  emptyMembers.hidden=members.length!==0;
+  if (members.length===names.length && members.every((name,i)=>name===names[i])) return;
+  names=members.slice(); rows=[]; rowElements=[]; remainingFields=[]; editedLabels=[];
+  baseline.clear();
+  const fragment=document.createDocumentFragment();
+  names.forEach((name,i)=>{
+    const row=document.createElement('div');
+    row.className='row';
+    row.innerHTML='<span class="name"><span class="nickname"></span><span class="my-character-label" aria-hidden="true">내 캐릭터</span></span><span class="edited-cell"><span class="last-edited" hidden></span></span><label class="sword-field"><input type="text" class="numeric-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" value=""></label><div class="remaining" data-band="neutral"><label><input type="text" class="numeric-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" value=""><span aria-hidden="true">분</span></label><label><input type="text" class="numeric-input" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" value=""><span aria-hidden="true">초</span></label></div>';
+    row.querySelector('.nickname').textContent=name;
+    const inputs=[...row.querySelectorAll('input')];
+    ['칼 개수','분','초'].forEach((label,j)=>inputs[j].setAttribute('aria-label',name+' '+label));
+    inputs.forEach((input,j)=>{
+      // focus는 키보드 이동, click은 마우스/모바일 터치 시 전체 선택을 보장합니다.
+      input.addEventListener('focus',()=>selectNumericInput(input));
+      input.addEventListener('click',()=>selectNumericInput(input));
+      input.addEventListener('input',()=>{
+        if(!loaded || saving) return;
+        validateNumericInput(input,j);
+        const k=key(i,j);
+        if(input.value===baseline.get(k) && input.validity.valid) pending.delete(k);
+        else pending.set(k,{name:names[i],field:j,value:input.value});
+        refreshTimeColor(i); controls();
+      });
+    });
+    rows.push(inputs); rowElements.push(row);
+    remainingFields.push(row.querySelector('.remaining')); editedLabels.push(row.querySelector('.last-edited'));
+    fragment.append(row);
+  });
+  rowContainer.replaceChildren(fragment);
+  if(myCharacter && !names.includes(myCharacter)) {
+    myCharacter='';
+    try { localStorage.removeItem(MY_CHARACTER_KEY); } catch {}
+  }
+  highlightMyCharacter();
+}
 function refreshTimeColor(i) {
   const [,m,s] = rows[i];
   let band='neutral';
@@ -277,8 +364,7 @@ function refreshTimeColor(i) {
   remainingFields[i].dataset.band=band;
 }
 function refreshTimeColors() { rows.forEach((_,i)=>refreshTimeColor(i)); }
-const editedLabels = rowElements.map(row=>row.querySelector('.last-edited'));
-let lastEdited = Object.create(null);
+ let lastEdited = Object.create(null);
 let serverClock = null;
 function currentServerTime() {
   return serverClock ? serverClock.epoch + (performance.now()-serverClock.monotonic) : Date.now();
@@ -326,7 +412,7 @@ const MY_CHARACTER_KEY = 'jongtan-guild-my-character-v1';
 let myCharacter = '';
 try {
   const stored = localStorage.getItem(MY_CHARACTER_KEY);
-  if (names.includes(stored)) myCharacter = stored;
+  if (typeof stored==='string') myCharacter = stored;
 } catch { /* 저장소 차단 시 현재 페이지에서만 강조합니다. */ }
 function highlightMyCharacter() {
   rowElements.forEach((row,i)=>{
@@ -368,19 +454,19 @@ function sortRowsByTime(restoreOriginal=false) {
   rowContainer.append(...order.map(i=>rowElements[i]));
 }
 function validState(times) {
-  return !!times && names.every(name=>Array.isArray(times[name]) && times[name].length===3 && times[name].every((v,j)=>typeof v==='string' && (v==='' || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && (j!==2 || Number(v)<=59)))));
+  return !!times && validRoster(times._members) && times._members.every(name=>Array.isArray(times[name]) && times[name].length===3 && times[name].every((v,j)=>typeof v==='string' && (v==='' || (/^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && (j!==2 || Number(v)<=59)))));
 }
 function hasInvalid() {
-  return rows.flat().some(input=>!input.validity.valid || (input.value!=='' && !Number.isSafeInteger(Number(input.value))));
+  return rows.some(inputs=>inputs.some((input,j)=>!validateNumericInput(input,j) || !input.validity.valid));
 }
 async function loadTimes() {
-  if (reading || busy || passwordBusy || dialog.open || pending.size || !online || (loaded && rowContainer.contains(document.activeElement))) return;
+  if (reading || busy || passwordBusy || rosterBusy || dialog.open || rosterDialog.open || pending.size || !online || (loaded && rowContainer.contains(document.activeElement))) return;
   reading=true;
   const epoch=readEpoch;
   try {
     const times=await rpc('getGuildTimes');
-    if(epoch!==readEpoch || busy || passwordBusy || pending.size || dialog.open || (loaded && rowContainer.contains(document.activeElement))) return;
-    if(!validState(times)) throw new Error('구글시트의 데이터 형식이 올바르지 않습니다.');
+    if(epoch!==readEpoch || busy || passwordBusy || rosterBusy || pending.size || dialog.open || rosterDialog.open || (loaded && rowContainer.contains(document.activeElement))) return;
+    if(!validState(times)) throw new Error('구글시트 응답 형식이 올바르지 않습니다. Apps Script v15 배포를 확인해 주세요.');
     render(times,!loaded);
     renderEditedTimes(times);
     sortRowsByTime();
@@ -412,7 +498,7 @@ async function saveWithRetry(changes) {
   }
 }
 async function saveChanges() {
-  if (busy || passwordBusy || !loaded || !pending.size || dialog.open) return;
+  if (busy || passwordBusy || rosterBusy || !loaded || !pending.size || dialog.open || rosterDialog.open) return;
   if (hasInvalid()) { notify('입력값을 확인해 주세요. 초는 0~59로 입력하세요.',true); return; }
   readEpoch++; busy=true; saving=true; hideToast(); saveOverlay.hidden=false; form.setAttribute('aria-busy','true'); controls();
   const batch=[...pending.entries()];
@@ -427,7 +513,7 @@ async function saveChanges() {
       batch.forEach(([k,change])=>{
         const [i,j]=k.split(':').map(Number);
         const value=change.value===''?'':String(Number(change.value));
-        rows[i][j].value=value; baseline.set(k,value); pending.delete(k);
+        rows[i][j].value=value; validateNumericInput(rows[i][j],j); baseline.set(k,value); pending.delete(k);
       });
     }
     rememberSavedCharacter(batch);
@@ -439,16 +525,6 @@ async function saveChanges() {
     saving=false; busy=false; saveOverlay.hidden=true; form.removeAttribute('aria-busy'); controls();
   }
 }
-rows.forEach((inputs,i)=>inputs.forEach((input,j)=>{
-  input.addEventListener('input',()=>{
-    if (!loaded || saving) return;
-    const k=key(i,j);
-    if (input.value===baseline.get(k) && input.validity.valid) pending.delete(k);
-    else pending.set(k,{name:names[i],field:j,value:input.value});
-    refreshTimeColor(i);
-    controls();
-  });
-}));
 saveButton.addEventListener('click',saveChanges);
 window.addEventListener('beforeunload',event=>{if(pending.size){event.preventDefault();event.returnValue='';}});
 setInterval(()=>{if(!document.hidden && !pending.size) loadTimes();},30000);
@@ -459,8 +535,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshEd
 function showPasswordMode(mode) {
   passwordMode=mode;
   const changing=mode==='change';
-  document.querySelector('#passwordTitle').textContent=changing?'비밀번호 변경':'초기화 비밀번호';
-  document.querySelector('#passwordHelp').textContent=changing?'새로운 초기화 비밀번호를 입력해 주세요. 현재 기록은 유지됩니다.':'초기화하려면 비밀번호를 입력해 주세요.';
+  document.querySelector('#passwordTitle').textContent=changing?'비밀번호 변경':'길드원 수정 비밀번호';
+  document.querySelector('#passwordHelp').textContent=changing?'새로운 관리 비밀번호를 입력해 주세요. 현재 기록은 유지됩니다.':'기존 초기화 비밀번호를 입력해 주세요.';
   document.querySelector('#passwordLabel').textContent=changing?'새 비밀번호':'비밀번호';
   confirmPassword.textContent=changing?'설정':'확인';
   passwordInput.autocomplete=changing?'new-password':'off';
@@ -468,8 +544,9 @@ function showPasswordMode(mode) {
   if(!dialog.open) dialog.showModal();
   passwordInput.focus();
 }
-resetButton.addEventListener('click',()=>{
-  if(!loaded || busy || passwordBusy) return;
+editMembersButton.addEventListener('click',()=>{
+  if(!loaded || busy || passwordBusy || rosterBusy) return;
+  if(pending.size){notify('입력한 기록을 먼저 저장한 뒤 길드원을 수정해 주세요.',true);return;}
   managementCode=''; showPasswordMode('verify');
 });
 cancelPassword.addEventListener('click',()=>{if(!passwordBusy) dialog.close();});
@@ -487,17 +564,90 @@ passwordForm.addEventListener('submit',async event=>{
       if(!result.ok){passwordMessage.textContent=result.message;return;}
       dialog.close(); notify('비밀번호가 설정되었습니다.');
     } else {
-      const result=await rpc('verifyOrResetGuild',entered);
+      const result=await rpc('authorizeGuildMembers',entered);
       if(!result.ok){passwordMessage.textContent=result.message;passwordInput.select();return;}
       if(result.mode==='change'){managementCode=entered;showPasswordMode('change');return;}
-      if(result.mode==='reset'){
-        pending.clear(); render(result.times,true); renderEditedTimes(result.times); sortRowsByTime(true); dialog.close();
-        notify('초기화가 완료되었습니다.');
+      if(result.mode==='edit'){
+        if(!validState(result.times)) throw new Error('길드원 응답 형식이 올바르지 않습니다.');
+        render(result.times,true); renderEditedTimes(result.times); sortRowsByTime();
+        rosterPassword=entered;
+        dialog.close();
+        openRosterEditor(result.times._members);
       }
     }
   } catch(error) { passwordMessage.textContent='처리 실패: '+errorText(error); }
   finally {passwordBusy=false;confirmPassword.disabled=false;cancelPassword.disabled=false;controls();}
 });
+// 인증이 완료된 뒤에만 편집 명단을 표시합니다. 임시 수정은 저장 전까지 시트에 반영하지 않습니다.
+function rosterChanged() {
+  return rosterDraft.length!==rosterOriginal.length || rosterDraft.some((name,i)=>name!==rosterOriginal[i]);
+}
+function rosterControls() {
+  rosterSave.disabled=rosterBusy || !rosterChanged();
+  rosterCancel.disabled=rosterBusy;
+  rosterInput.disabled=rosterBusy;
+  addMemberButton.disabled=rosterBusy || rosterDraft.length>=MAX_MEMBERS;
+  rosterList.querySelectorAll('button').forEach(button=>{button.disabled=rosterBusy;});
+  rosterSave.textContent=rosterBusy?'저장 중...':'저장하기';
+}
+function renderRoster() {
+  rosterList.replaceChildren();
+  rosterCount.textContent=rosterDraft.length+'명';
+  if(!rosterDraft.length) {
+    const empty=document.createElement('div'); empty.className='no-members'; empty.textContent='등록된 길드원이 없습니다.';
+    rosterList.append(empty);
+  }
+  rosterDraft.forEach(name=>{
+    const row=document.createElement('div'); row.className='member-item';
+    const label=document.createElement('span'); label.textContent=name;
+    const button=document.createElement('button'); button.type='button'; button.textContent='삭제';
+    button.setAttribute('aria-label',name+' 삭제');
+    button.addEventListener('click',()=>{
+      if(rosterBusy) return;
+      rosterDraft=rosterDraft.filter(n=>n!==name); rosterMessage.textContent=''; renderRoster();
+    });
+    row.append(label,button); rosterList.append(row);
+  });
+  rosterControls();
+}
+function openRosterEditor(members) {
+  rosterOriginal=members.slice(); rosterDraft=members.slice();
+  rosterInput.value=''; rosterMessage.textContent='';
+  renderRoster(); rosterDialog.showModal(); controls();
+}
+function addRosterMember() {
+  if(rosterBusy) return;
+  const name=rosterInput.value.trim();
+  if(!validMemberName(name)){rosterMessage.textContent='올바른 닉네임을 입력해 주세요. (최대 40자)';return;}
+  if(rosterDraft.includes(name)){rosterMessage.textContent='이미 등록된 길드원입니다.';return;}
+  if(rosterDraft.length>=MAX_MEMBERS){rosterMessage.textContent='길드원은 최대 '+MAX_MEMBERS+'명까지 등록할 수 있습니다.';return;}
+  rosterDraft.push(name); rosterInput.value=''; rosterMessage.textContent=''; renderRoster(); rosterInput.focus();
+}
+async function saveRoster() {
+  if(rosterBusy || !rosterChanged() || !rosterDialog.open || !rosterPassword) return;
+  const count=rosterOriginal.filter(name=>!rosterDraft.includes(name)).length;
+  if(count && !window.confirm('길드원 '+count+'명의 기록을 삭제하고 명단을 저장하시겠습니까?')) return;
+  rosterBusy=true; readEpoch++; rosterMessage.textContent=''; rosterControls(); controls();
+  try {
+    const result=await rpc('updateGuildMembers',rosterPassword,rosterOriginal,rosterDraft);
+    if(!result?.ok){rosterMessage.textContent=result?.message || '명단 저장에 실패했습니다.';return;}
+    if(!validState(result.times)) throw new Error('서버 응답 형식이 올바르지 않습니다. 창을 닫고 다시 열어 주세요.');
+    render(result.times,true); renderEditedTimes(result.times); sortRowsByTime();
+    rosterDialog.close(); notify('길드원 명단이 저장되었습니다.');
+  } catch(error) {
+    rosterMessage.textContent='저장 실패: '+errorText(error);
+  } finally { rosterBusy=false; rosterControls(); controls(); }
+}
+addMemberButton.addEventListener('click',addRosterMember);
+rosterInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addRosterMember();}});
+rosterCancel.addEventListener('click',()=>{if(!rosterBusy) rosterDialog.close();});
+rosterSave.addEventListener('click',saveRoster);
+rosterDialog.addEventListener('cancel',event=>{if(rosterBusy)event.preventDefault();});
+rosterDialog.addEventListener('close',()=>{
+  rosterPassword=''; rosterOriginal=[]; rosterDraft=[]; rosterInput.value=''; rosterMessage.textContent='';
+  renderRoster(); controls(); if(!pending.size) loadTimes();
+});
+
 form.addEventListener('reset',event=>event.preventDefault());
 form.addEventListener('submit',event=>event.preventDefault());
 controls();
